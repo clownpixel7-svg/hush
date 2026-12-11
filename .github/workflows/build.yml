@@ -22,7 +22,7 @@ jobs:
       - run: flutter pub get
       - run: flutter build apk --release ${{ env.DEFINES }}
       - uses: actions/upload-artifact@v4
-        with: { name: Hush-Android-apk, path: hush-app/hush/build/app/outputs/flutter-apk/app-release.apk }
+        with: { name: Hush-Android-apk, path: hush-app/hush/build/app/outputs/flutter-apk/app-release.apk, if-no-files-found: error }
   windows:
     runs-on: windows-2022
     steps:
@@ -35,4 +35,14 @@ jobs:
           echo "C:\flutter\bin" >> $env:GITHUB_PATH
       - run: flutter config --no-analytics
       - run: flutter create --platforms=windows --org com.hushchat --project-name hush .
-      - run:
+      - run: flutter pub get
+      - run: flutter build windows --release ${{ env.DEFINES }}
+      - name: Package Windows app
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path build -Recurse -Filter hush.exe | Select-Object -First 1
+          if (-not $exe) { Get-ChildItem -Path build -Recurse -Filter *.exe | ForEach-Object FullName; throw "hush.exe not found" }
+          Write-Host "Found: $($exe.FullName)"
+          Compress-Archive -Path "$($exe.DirectoryName)\*" -DestinationPath Hush-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: Hush-Windows, path: hush-app/hush/Hush-Windows.zip, if-no-files-found: error }
