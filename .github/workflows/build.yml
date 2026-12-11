@@ -15,7 +15,17 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '3.24.5', channel: stable, cache: true }
       - run: flutter create --platforms=android --org com.hushchat --project-name hush .
-      - run: python3 tool/patch_android.py
+      - name: Patch Android manifest
+        shell: python
+        run: |
+          import re, pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml'); s = p.read_text()
+          perms = ['INTERNET','RECORD_AUDIO','MODIFY_AUDIO_SETTINGS','ACCESS_NETWORK_STATE','CHANGE_NETWORK_STATE','BLUETOOTH_CONNECT','WAKE_LOCK','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PROJECTION','POST_NOTIFICATIONS']
+          if 'xmlns:tools' not in s: s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+          s = s.replace('<application', ''.join(f'<uses-permission android:name="android.permission.{x}"/>\n' for x in perms) + '<application', 1)
+          s = re.sub(r'android:label="[^"]*"', 'android:label="Hush"', s, 1)
+          s = s.replace('</application>', '<service android:name="de.julianassmann.flutter_background.IsolateHolderService" android:foregroundServiceType="mediaProjection" android:exported="false" tools:node="merge"/>\n</application>', 1)
+          p.write_text(s)
       - run: flutter pub get
       - run: flutter build apk --release ${{ env.DEFINES }}
       - uses: actions/upload-artifact@v4
@@ -24,8 +34,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with: { flutter-version: '3.24.5', channel: stable, cache: true }
+      - name: Install Flutter
+        shell: pwsh
+        run: |
+          git clone https://github.com/flutter/flutter.git --branch 3.24.5 --depth 1 C:\flutter
+          echo "C:\flutter\bin" >> $env:GITHUB_PATH
+      - run: flutter config --no-analytics
       - run: flutter create --platforms=windows --org com.hushchat --project-name hush .
       - run: flutter pub get
       - run: flutter build windows --release ${{ env.DEFINES }}
