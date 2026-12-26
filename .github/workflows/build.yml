@@ -20,7 +20,12 @@ jobs:
       - run: flutter create --platforms=android --org com.hushchat --project-name hush .
       - run: python3 tool/patch_android.py
       - run: flutter pub get
-      - run: dart run flutter_launcher_icons -f flutter_launcher_icons-android.yaml
+      - name: Set Android icon
+        run: |
+          if [ -d assets/android-res ]; then
+            rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml
+            cp -r assets/android-res/. android/app/src/main/res/
+          else echo 'android-res missing, using default icon'; fi
       - run: flutter build apk --release ${{ env.DEFINES }}
       - uses: actions/upload-artifact@v4
         with: { name: BOND-Android-apk, path: hush-app/hush/build/app/outputs/flutter-apk/app-release.apk, if-no-files-found: error }
@@ -42,7 +47,10 @@ jobs:
           (Get-Content windows/runner/main.cpp) -replace 'L"hush"','L"BOND"' | Set-Content windows/runner/main.cpp
           (Get-Content windows/CMakeLists.txt) -replace 'set\(BINARY_NAME "hush"\)','set(BINARY_NAME "BOND")' | Set-Content windows/CMakeLists.txt
       - run: flutter pub get
-      - run: dart run flutter_launcher_icons -f flutter_launcher_icons-windows.yaml
+      - name: Set Windows icon
+        shell: pwsh
+        run: |
+          if (Test-Path assets/app_icon.ico) { Copy-Item assets/app_icon.ico windows/runner/resources/app_icon.ico -Force } else { Write-Host 'app_icon.ico missing, using default icon' }
       - run: flutter build windows --release ${{ env.DEFINES }}
       - name: Package Windows app
         shell: pwsh
